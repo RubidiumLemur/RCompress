@@ -396,3 +396,20 @@ measurements is fine.
 
 MIT. See `LICENSE`. `third_party/stb_image*.h` are public domain / MIT; see
 `THIRD_PARTY_NOTICES.md`. Change history is in `CHANGELOG.md`.
+
+## AI usage
+
+This codec was primarily vibe coded. It was written by an AI coding agent
+working from the format specification, the measured PVRTexTool output and the
+maintainer's direction, review and test results, and every claim in this README
+was checked by building it and measuring the result.
+
+That is what vibe coding is for. This is a tool: a small, dull, heavily
+specified one, where the work is reading a specification, writing tests and
+comparing numbers. Replacing a piece of tooling like that is a good fit for an
+AI under human review. It is not "hello AI, make me a game, make no mistakes".
+The specification still has to be read, the oracle still has to be measured
+against, the failures still have to be debugged, and the reviewer still owns the
+result.
+
+> **Remember:** The AI "slop" is only as good as the person prompting it.

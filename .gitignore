@@ -1,0 +1,35 @@
+# Build output
+build/
+build-*/
+out/
+*.o
+*.obj
+*.a
+*.lib
+*.exe
+*.dll
+*.pdb
+*.ilk
+*.exp
+compile_commands.json
+CMakeUserPresets.json
+
+# Old-style CMake build trees
+CMakeCache.txt
+CMakeFiles/
+
+# Generated textures and tool working files
+*.pvr
+*.png
+!docs/*.png
+!tests/assets/*.png
+pvrtcwork/
+__pycache__/
+*.pyc
+
+# Editor and IDE state
+.vs/
+.vscode/
+.idea/
+*.swp
+*~

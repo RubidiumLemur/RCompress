@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux (${{ matrix.cc }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Selftest
+        run: ./build/pvrtc selftest
+
+  shared:
+    name: Shared library (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DBUILD_SHARED_LIBS=ON
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Selftest (Unix)
+        if: runner.os != 'Windows'
+        run: ./build/pvrtc selftest
+      - name: Selftest (Windows)
+        if: runner.os == 'Windows'
+        run: .\build\Release\pvrtc.exe selftest
+
+  sanitizers:
+    name: Sanitizers (Linux, clang)
+    runs-on: ubuntu-latest
+    env:
+      ASAN_OPTIONS: detect_leaks=1
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Debug -DPVRTC_SANITIZE=ON
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Selftest
+        run: ./build/pvrtc selftest
+
+  windows:
+    name: Windows (MSVC)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -A x64
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Selftest
+        run: .\build\Release\pvrtc.exe selftest
+
+  script-build:
+    name: build.sh (Linux, clang)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: CC=clang sh build.sh build
+      - name: Selftest
+        run: ./build/pvrtc selftest
+
+  install:
+    name: Install and find_package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and install
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="${{ github.workspace }}/prefix"
+          cmake --build build --parallel
+          cmake --install build
+      - name: Consumer project
+        run: |
+          mkdir -p consumer
+          cat > consumer/CMakeLists.txt <<'EOF'
+          cmake_minimum_required(VERSION 3.16)
+          project(consumer C)
+          find_package(pvrtc CONFIG REQUIRED)
+          add_executable(consumer main.c)
+          target_link_libraries(consumer PRIVATE pvrtc::pvrtc)
+          EOF
+          printf '#include "pvrtc.h"\nint main(void) { return pvrtc_format_bpp(PVRTC_FORMAT_1_4BPP_RGB) == 4 ? 0 : 1; }\n' > consumer/main.c
+          cmake -S consumer -B consumer/build \
+            -DCMAKE_PREFIX_PATH="${{ github.workspace }}/prefix"
+          cmake --build consumer/build
+          ./consumer/build/consumer
